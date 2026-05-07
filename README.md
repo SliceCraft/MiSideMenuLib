@@ -29,6 +29,14 @@ To register to this event you can call the method in `InitializedMenuManagerEven
 #### IMPORTATNT
 It's recommended to use `InitializedEvent` instead of this event since the full library won't be ready yet when this event is invoked.
 
+## Folder layout
+The API is split into two focused areas:
+
+- `API/GameMenu/*`: main menu abstractions, events and factories (`GameMenu`, `MenuOption`, `MenuManager`, `SettingsManager`, `MenuFactory`, `MenuOptionFactory`)
+- `API/PauseMenu/*`: pause menu integration (`PauseMenuManager`, pause option model, pause factories and internal injectors)
+
+Namespaces remain unchanged (`MenuLib.API`, `MenuLib.API.Events`, `MenuLib.API.Factories`).
+
 ## MenuManager
 The MenuManager is using the singleton pattern and can be accessed using `MenuManager.Instance`.
 
@@ -139,3 +147,43 @@ This method will build a menu divider based on the settings provided in the othe
 The return value is the instantiated MenuOption.  
 The parent is a required setting that needs to be set before calling the BuildMenuDivider method.  
 Any other parameters other than parent and place before are ignored.
+
+## In-game pause menu integration
+
+You can add options for pause menu through `PauseMenuManager`.
+Injection is handled by MenuLib when game builds `InterfaceFastMenu`.
+
+Factory-style usage (recommended):
+
+```C#
+using BepInEx;
+using BepInEx.Unity.IL2CPP;
+using MenuLib.API;
+using MenuLib.API.Factories;
+using UnityEngine;
+
+[BepInPlugin("example.pause.menu", "Example Pause Menu", "1.0.0")]
+public class PauseMenuPlugin : BasePlugin
+{
+    public override void Load()
+    {
+        PauseMenuManager.CreateOption()
+            .SetId("example_toggle")
+            .SetName("TOGGLE EXAMPLE")
+            .SetOnClick(ToggleExample)
+            .SetOrder(100)
+            .Build();
+    }
+
+    private static void ToggleExample()
+    {
+        Debug.Log("Pause option clicked");
+    }
+}
+```
+
+Legacy direct registration still available:
+
+```C#
+PauseMenuManager.RegisterOption("example_toggle", "TOGGLE EXAMPLE", ToggleExample, 100);
+```
