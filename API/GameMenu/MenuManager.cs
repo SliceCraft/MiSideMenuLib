@@ -80,13 +80,6 @@ public class MenuManager
 
     public GameMenu Find(string name)
     {
-        Plugin.Log.LogInfo($"Finding menu: {name}");
-        
-        foreach (var menu in Menus)
-        {
-            Plugin.Log.LogInfo($"Menu: {menu.MenuObject.gameObject.name}");
-        }
-
         return Menus.FirstOrDefault(menu => menu.MenuObject.gameObject.name.ToLower().Equals(name.ToLower()), null);
     }
 
