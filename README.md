@@ -1,4 +1,4 @@
-﻿# MiSide MenuLib
+# MiSide MenuLib
 This library aims to help implementing custom menu options in the main menu of the MiSide game.  
 This library only works for BepInEx.
 
@@ -297,6 +297,10 @@ Use this for navigation buttons like OPEN SUBMENU, NEXT, PREVIOUS, BACK.
 ### SetOnClick(Action onClickAction)
 Set click action.
 Use this for actions/toggles.
+
+### CloseOnClick(bool closeOnClick = true)
+Close active pause menu before running click action.
+Useful for actions that immediately load scene or resume gameplay.
 
 ### SetParent(PauseMenu parent)
 Set parent pause menu.

@@ -9,6 +9,7 @@ public class PauseMenuOptionFactory
     private Action _onClickAction;
     private PauseMenu _parent;
     private int _order = -1;
+    private bool _closeOnClick;
     private string _objectName;
 
     public PauseMenuOptionFactory SetName(string name)
@@ -47,6 +48,12 @@ public class PauseMenuOptionFactory
         return this;
     }
 
+    public PauseMenuOptionFactory CloseOnClick(bool closeOnClick = true)
+    {
+        _closeOnClick = closeOnClick;
+        return this;
+    }
+
     public PauseOption Build()
     {
         if (string.IsNullOrWhiteSpace(_name))
@@ -56,16 +63,18 @@ public class PauseMenuOptionFactory
 
         bool hasClick = _onClickAction != null;
         bool hasNav = _nextLocation != null;
-        if (!hasClick && !hasNav)
+
+        Action clickAction = _onClickAction;
+        if (_closeOnClick)
         {
-            throw new Exception("Set OnClick and/or NextLocation before building an option.");
+            clickAction = WrapClosePauseMenus(_onClickAction);
         }
 
         var option = new PauseOption
         {
             Id = BuildId(),
             Name = _name.Trim(),
-            OnClick = _onClickAction,
+            OnClick = clickAction,
             Order = _order,
             Parent = _parent,
             NextLocation = _nextLocation
@@ -92,5 +101,25 @@ public class PauseMenuOptionFactory
         }
 
         return "PauseOption";
+    }
+
+    private static Action WrapClosePauseMenus(Action onClickAction)
+    {
+        return () =>
+        {
+            var menus = UnityEngine.Object.FindObjectsOfType<InterfaceFastMenu>(true);
+            for (int i = 0; i < menus.Length; i++)
+            {
+                var menu = menus[i];
+                if (menu?.gameObject == null)
+                {
+                    continue;
+                }
+
+                menu.gameObject.SetActive(false);
+            }
+
+            onClickAction?.Invoke();
+        };
     }
 }
