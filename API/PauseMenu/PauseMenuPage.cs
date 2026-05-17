@@ -30,6 +30,17 @@ public class PauseMenuPage : PauseMenu
             return this;
         }
 
+        if (_nextPage != null)
+        {
+            new PauseMenuOptionFactory()
+                .SetObjectName($"{ObjectName}_Next")
+                .SetName("NEXT")
+                .SetParent(this)
+                .SetNextLocation(_nextPage)
+                .SetOrder(-1)
+                .Build();
+        }
+
         if (_previousPage != null)
         {
             new PauseMenuOptionFactory()
@@ -41,17 +52,6 @@ public class PauseMenuPage : PauseMenu
                 .Build();
         }
 
-        if (_nextPage != null)
-        {
-            new PauseMenuOptionFactory()
-                .SetObjectName($"{ObjectName}_Next")
-                .SetName("NEXT")
-                .SetParent(this)
-                .SetNextLocation(_nextPage)
-                .SetOrder(-1)
-                .Build();
-        }
-        
         if (BackMenu != null)
         {
             new PauseMenuOptionFactory()
