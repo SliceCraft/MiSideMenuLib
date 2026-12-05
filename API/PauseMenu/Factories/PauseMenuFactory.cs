@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace MenuLib.API.Factories;
 
@@ -9,6 +11,7 @@ public class PauseMenuFactory
     private PauseMenu _backMenu;
     private string _title;
     private GameObject _menuObject;
+    private bool _isClonedMenu;
     
     public PauseMenuFactory SetObjectName(string objectName)
     {
@@ -31,6 +34,7 @@ public class PauseMenuFactory
     public PauseMenuFactory SetMenuObject(GameObject menuObject)
     {
         _menuObject = menuObject;
+        _isClonedMenu = false;
         return this;
     }
 
@@ -41,14 +45,19 @@ public class PauseMenuFactory
             throw new Exception("Template menu must have a MenuObject before cloning.");
         }
 
-        var submenuObject = UnityEngine.Object.Instantiate(sourceMenu.MenuObject, sourceMenu.MenuObject.transform.parent);
+        var submenuObject = Object.Instantiate(sourceMenu.MenuObject, sourceMenu.MenuObject.transform.parent);
         if (!string.IsNullOrWhiteSpace(menuName))
         {
             submenuObject.name = menuName;
         }
         
         submenuObject.SetActive(false);
+        // The clone can retain the dialogue view even after the game destroys the original.
+        var dialogueView = submenuObject.transform.Find("Scroll View Dialogue");
+        if (dialogueView != null) dialogueView.gameObject.SetActive(false);
+
         _menuObject = submenuObject;
+        _isClonedMenu = true;
         _objectName ??= submenuObject.name;
         return this;
     }
@@ -64,6 +73,21 @@ public class PauseMenuFactory
             BackMenu = _backMenu,
             MenuObject = _menuObject
         };
+
+        if (_isClonedMenu && pauseMenu.MenuObject != null)
+        {
+            var titleNode = pauseMenu.MenuObject.transform.Find("Text");
+            if (titleNode != null)
+            {
+                var titleText = titleNode.GetComponent<Text>();
+                if (titleText != null)
+                {
+                    var localizer = titleNode.GetComponent<Localization_UIText>();
+                    if (localizer != null) Object.Destroy(localizer);
+                    titleText.text = pauseMenu.Title;
+                }
+            }
+        }
 
         if (_backMenu != null)
         {
