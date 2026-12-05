@@ -11,7 +11,6 @@ public class PauseMenuFactory
     private PauseMenu _backMenu;
     private string _title;
     private GameObject _menuObject;
-    private bool _isClonedMenu;
     
     public PauseMenuFactory SetObjectName(string objectName)
     {
@@ -34,7 +33,6 @@ public class PauseMenuFactory
     public PauseMenuFactory SetMenuObject(GameObject menuObject)
     {
         _menuObject = menuObject;
-        _isClonedMenu = false;
         return this;
     }
 
@@ -57,7 +55,6 @@ public class PauseMenuFactory
         if (dialogueView != null) dialogueView.gameObject.SetActive(false);
 
         _menuObject = submenuObject;
-        _isClonedMenu = true;
         _objectName ??= submenuObject.name;
         return this;
     }
@@ -74,7 +71,7 @@ public class PauseMenuFactory
             MenuObject = _menuObject
         };
 
-        if (_isClonedMenu && pauseMenu.MenuObject != null)
+        if (pauseMenu.MenuObject != null)
         {
             var titleNode = pauseMenu.MenuObject.transform.Find("Text");
             if (titleNode != null)
