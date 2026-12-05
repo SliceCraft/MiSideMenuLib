@@ -1,4 +1,4 @@
-﻿# MiSide MenuLib
+# MiSide MenuLib
 This library aims to help implementing custom menu options in the main menu of the MiSide game.  
 This library only works for BepInEx.
 
@@ -26,8 +26,23 @@ To register to this event you can call the method in `InitializedEvent#AddEventL
 ### InitializedMenuManagerEvent
 This event is invoked right after the MenuManager has initialized the cache.
 To register to this event you can call the method in `InitializedMenuManagerEvent#AddEventListener(Action listener)`.
-#### IMPORTATNT
+#### IMPORTANT
 It's recommended to use `InitializedEvent` instead of this event since the full library won't be ready yet when this event is invoked.
+
+### InitializedPauseMenuManagerEvent
+This event is invoked when game pause menu root is available.  
+Use this event to create pause submenus and pause options.
+
+### InitializedPauseMenuEvent
+This event is invoked after MenuLib has injected registered pause options.
+
+## Folder layout
+The API is split into two focused areas:
+
+- `API/GameMenu/*`: main menu abstractions, events and factories (`GameMenu`, `MenuOption`, `MenuManager`, `SettingsManager`, `MenuFactory`, `MenuOptionFactory`)
+- `API/PauseMenu/*`: pause menu integration (`PauseMenuManager`, pause option model, pause factories and internal injectors)
+
+Namespaces remain unchanged (`MenuLib.API`, `MenuLib.API.Events`, `MenuLib.API.Factories`).
 
 ## MenuManager
 The MenuManager is using the singleton pattern and can be accessed using `MenuManager.Instance`.
@@ -139,3 +154,204 @@ This method will build a menu divider based on the settings provided in the othe
 The return value is the instantiated MenuOption.  
 The parent is a required setting that needs to be set before calling the BuildMenuDivider method.  
 Any other parameters other than parent and place before are ignored.
+
+## In-game pause menu integration
+
+You can add options for in-game pause menu through `PauseMenuManager`.  
+Injection is handled by MenuLib when game builds `InterfaceFastMenu`.
+
+Typical flow:
+
+1. Wait for `InitializedPauseMenuManagerEvent`.
+2. Build submenu from current pause root (`PauseMenuFactory` / `PauseMenuPageFactory`).
+3. Add options with `PauseMenuOptionFactory`.
+
+Example:
+
+```C#
+InitializedPauseMenuManagerEvent.Initialized += rootMenu =>
+{
+    var toolsMenu = new PauseMenuFactory()
+        .FromExistingMenu(rootMenu, "ExampleToolsMenu")
+        .SetTitle("EXAMPLE TOOLS")
+        .SetBackButton(rootMenu)
+        .Build();
+
+    new PauseMenuOptionFactory()
+        .SetObjectName("ExampleToggleOption")
+        .SetName("TOGGLE EXAMPLE")
+        .SetParent(toolsMenu)
+        .SetOnClick(ToggleExample)
+        .SetOrder(-1)
+        .Build();
+
+    new PauseMenuOptionFactory()
+        .SetObjectName("OpenExampleTools")
+        .SetName("EXAMPLE TOOLS")
+        .SetParent(rootMenu)
+        .SetNextLocation(toolsMenu)
+        .SetOrder(-1)
+        .Build();
+};
+```
+
+Direct registration for click-only root option is also available:
+
+```C#
+PauseMenuManager.RegisterOption("example_toggle", "TOGGLE EXAMPLE", ToggleExample, -1);
+```
+
+## PauseMenuManager
+`PauseMenuManager` is the runtime bridge between your option definitions and the in-game pause UI.
+It stores registered options and injects them when the game creates pause menu.
+
+### RegisterOption(PauseOption option)
+Registers a pause option object.
+Use this when you build options through `PauseMenuOptionFactory`.
+
+### RegisterOption(string id, string text, Action onClick, int order = -1)
+Registers a simple click-only option on root pause menu.
+Useful for quick toggles where you do not need submenu navigation.
+
+### UnregisterOption(PauseOption option)
+Removes previously registered option by object reference.
+
+### UnregisterOption(string id)
+Removes previously registered option by id.
+
+## PauseMenu
+Represents a pause menu object.
+
+### Fields
+- ObjectName: Name used to identify this pause menu object.
+- Title: Display title for this menu.
+- BackMenu: Parent/previous menu used by BACK navigation.
+- MenuObject: Runtime Unity `GameObject` instance (available only when pause menu exists in scene).
+
+## PauseOption
+Represents a pause menu option.
+
+### Fields
+- Id: Unique option id in pause option registry.
+- Name: Text shown on pause button.
+- OnClick: Action invoked when button is pressed.
+- Order: Relative insertion order (`-1` appends to end).
+- Parent: Pause menu where this option is injected.
+- NextLocation: Target pause menu opened by this option (submenu navigation).
+
+## PauseMenuFactory
+This factory can create new `PauseMenu` objects, methods can be chained.  
+Example:
+```C#
+var submenu = new PauseMenuFactory()
+    .FromExistingMenu(rootMenu, "MySubmenu")
+    .SetTitle("MY SUBMENU")
+    .SetBackButton(rootMenu)
+    .Build();
+```
+
+### SetObjectName(string objectName)
+Set the name of the GameObject used for this pause menu.
+Use this when you want stable object naming for lookup/debugging.
+
+### SetBackButton(PauseMenu backMenu)
+Enable back navigation to `backMenu`.
+This automatically creates BACK behavior for this menu.
+
+### SetTitle(string title)
+Set the title of this pause menu.
+
+### SetMenuObject(GameObject menuObject)
+Set runtime GameObject directly.
+Usually not needed when cloning from an existing menu.
+
+### FromExistingMenu(PauseMenu sourceMenu, string menuName = null)
+Clone existing pause menu as template.
+Recommended way to create custom pause submenus that match game layout.
+
+### Build()
+Create pause menu with provided settings.
+`SetTitle(...)` is required before calling `Build()`.
+
+## PauseMenuOptionFactory
+This factory can create new pause options, methods can be chained.  
+Example:
+```C#
+new PauseMenuOptionFactory()
+    .SetObjectName("MyPauseOption")
+    .SetName("DO ACTION")
+    .SetParent(submenu)
+    .SetOnClick(DoAction)
+    .SetOrder(-1)
+    .Build();
+```
+
+### SetName(string name)
+Set option text.
+Required before `Build()`.
+
+### SetNextLocation(PauseMenu nextLocation)
+Set target pause menu opened by this option.
+Use this for navigation buttons like OPEN SUBMENU, NEXT, PREVIOUS, BACK.
+
+### SetOnClick(Action onClickAction)
+Set click action.
+Use this for actions/toggles.
+
+### CloseOnClick(bool closeOnClick = true)
+Close active pause menu before running click action.
+Useful for actions that immediately load scene or resume gameplay.
+
+### SetParent(PauseMenu parent)
+Set parent pause menu.
+Option is injected into this menu.
+
+### SetOrder(int order)
+Set option insertion order.
+Negative values place near end (`-1` means append).
+
+### SetObjectName(string objectName)
+Set GameObject name/id for option.
+Useful for stable identifiers across reopen/injection cycles.
+
+### Build()
+Create option and register it through `PauseMenuManager`.
+At least one of `SetOnClick(...)` or `SetNextLocation(...)` is required.
+
+## PauseMenuPageFactory
+Factory for creating `PauseMenuPage` objects (paged submenu flow).
+
+### SetParentMenu(PauseMenu parentMenu)
+Set page owner menu.
+This is menu you return to when exiting page (unless `SetExitMenu(...)` overrides it).
+
+### SetTitle(string title)
+Set page title.
+Required before `Build()`.
+
+### SetExitMenu(PauseMenu exitMenu)
+Set menu opened by page back button.
+If omitted, parent menu is used as exit target.
+
+### FromExistingMenu(PauseMenu sourceMenu, string pageName)
+Clone source pause menu as page template.
+Use source menu that already has valid runtime menu object.
+
+### Build()
+Create `PauseMenuPage`.
+Returns page object ready for `SetPreviousPage(...)`, `SetNextPage(...)`, and `Build()`.
+
+## PauseMenuPage
+Represents a page that can build PREVIOUS/NEXT/BACK navigation options.
+
+### SetPreviousPage(PauseMenu previousPage)
+Set previous page.
+Adds PREVIOUS navigation when page is built.
+
+### SetNextPage(PauseMenu nextPage)
+Set next page.
+Adds NEXT navigation when page is built.
+
+### Build()
+Build page navigation options.
+Creates PREVIOUS/NEXT/BACK options once for this page instance.
