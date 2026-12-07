@@ -11,7 +11,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <AssemblyName>SliceCraft.MenuLib</AssemblyName>
     <Product>MenuLib</Product>
-    <Version>1.0.4</Version>
+    <Version>1.1.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <RestoreAdditionalProjectSources>
@@ -20,6 +20,7 @@
       https://nuget.samboy.dev/v3/index.json
     </RestoreAdditionalProjectSources>
     <RootNamespace>MenuLib</RootNamespace>
+    <DeployAssemblies Condition="'$(DeployAssemblies)' == ''">SliceCraft.MenuLib.dll</DeployAssemblies>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,4 +38,21 @@
   <ItemGroup>
     <Content Include="MenuLib.sln" />
   </ItemGroup>
+
+  <Target Name="DeployConfiguredAssembliesAfterBuild" AfterTargets="Build" Condition="'$(DeployOutputDir)' != ''">
+    <ItemGroup>
+      <DeployAssembly Include="$([System.String]::Copy('$(DeployAssemblies)').Split(','))" />
+      <DeployFile Include="@(DeployAssembly->'$(TargetDir)%(Identity)')" Condition="Exists('$(TargetDir)%(Identity)')" />
+      <MissingDeployAssembly Include="@(DeployAssembly)" Condition="!Exists('$(TargetDir)%(Identity)')" />
+    </ItemGroup>
+
+    <MakeDir Directories="$(DeployOutputDir)" />
+    <Copy
+      SourceFiles="@(DeployFile)"
+      DestinationFiles="@(DeployFile->'$(DeployOutputDir)/%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true" />
+
+    <Warning Text="Deploy skipped missing file: %(MissingDeployAssembly.Identity)" Condition="'@(MissingDeployAssembly)' != ''" />
+    <Message Text="Deployed @(DeployFile->'%(Filename)%(Extension)', ', ') to $(DeployOutputDir)" Importance="high" Condition="'@(DeployFile)' != ''" />
+  </Target>
 </Project>
